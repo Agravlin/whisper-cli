@@ -70,23 +70,45 @@ def build_parser():
     return parser
 
 
+def validate_args(args, parser):
+    if not os.path.isfile(args.audiofile):
+        parser.error(f"Input file does not exist: {args.audiofile}")
+
+    if args.start is not None and args.start < 0:
+        parser.error("--start must be >= 0")
+
+    if args.end is not None and args.end < 0:
+        parser.error("--end must be >= 0")
+
+    if args.start is not None and args.end is not None and args.end <= args.start:
+        parser.error("--end must be greater than --start")
+
+
 def main():
     parser = build_parser()
     args = parser.parse_args()
+    validate_args(args, parser)
 
     audio_file = args.audiofile
     output_file = resolve_output_path(audio_file, args.output)
 
-    duration = get_duration_seconds(audio_file)
+    try:
+        duration = get_duration_seconds(audio_file)
+    except Exception as exc:
+        parser.exit(status=1, message=f"Error reading media file: {exc}\n")
+
     if duration is not None:
         print(f"\nAudio length: {duration:.2f} sec")
 
-    processed_audio_path, was_trimmed = trim_audio(
-        audio_file,
-        start=args.start,
-        end=args.end,
-        verbose=args.verbose,
-    )
+    try:
+        processed_audio_path, was_trimmed = trim_audio(
+            audio_file,
+            start=args.start,
+            end=args.end,
+            verbose=args.verbose,
+        )
+    except Exception as exc:
+        parser.exit(status=1, message=f"Error trimming audio: {exc}\n")
 
     effective_duration = duration
     if was_trimmed:
@@ -97,22 +119,30 @@ def main():
 
     total_start = time.time()
 
-    model = WhisperModel(
-        args.model,
-        device=args.device,
-        compute_type=args.compute_type,
-    )
-    segments, _ = model.transcribe(processed_audio_path, language=args.language)
+    try:
+        model = WhisperModel(
+            args.model,
+            device=args.device,
+            compute_type=args.compute_type,
+        )
+        segments, _ = model.transcribe(processed_audio_path, language=args.language)
+    except Exception as exc:
+        cleanup_temp(processed_audio_path, was_trimmed)
+        parser.exit(status=1, message=f"Error during transcription: {exc}\n")
 
-    with open(output_file, "w", encoding="utf-8") as transcript:
-        for segment in segments:
-            transcript.write(
-                f"[{format_ts(segment.start)} -> {format_ts(segment.end)}] {segment.text}\n"
-            )
+    try:
+        with open(output_file, "w", encoding="utf-8") as transcript:
+            for segment in segments:
+                transcript.write(
+                    f"[{format_ts(segment.start)} -> {format_ts(segment.end)}] {segment.text}\n"
+                )
 
-            if effective_duration and effective_duration > 0:
-                percent = min((segment.end / effective_duration) * 100, 100)
-                print(f"\rProgress: {percent:5.1f}%", end="", flush=True)
+                if effective_duration and effective_duration > 0:
+                    percent = min((segment.end / effective_duration) * 100, 100)
+                    print(f"\rProgress: {percent:5.1f}%", end="", flush=True)
+    except Exception as exc:
+        cleanup_temp(processed_audio_path, was_trimmed)
+        parser.exit(status=1, message=f"Error writing output file: {exc}\n")
 
     total_end = time.time()
 
