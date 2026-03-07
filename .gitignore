@@ -1,0 +1,9 @@
+# transcripts
+text_files/*.txt
+
+# media inputs
+audio_files/*
+*.mp4 
+
+# requirements
+!requirements.txt
