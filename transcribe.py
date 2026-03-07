@@ -1,4 +1,5 @@
 import argparse
+import os
 import time
 
 import av
@@ -24,6 +25,18 @@ def get_duration_seconds(audio_path):
         container.close()
 
 
+def resolve_output_path(audio_file, output_override):
+    if output_override:
+        output_dir = os.path.dirname(output_override)
+        if output_dir:
+            os.makedirs(output_dir, exist_ok=True)
+        return output_override
+
+    os.makedirs("text_files", exist_ok=True)
+    base_name = os.path.splitext(os.path.basename(audio_file))[0]
+    return os.path.join("text_files", f"{base_name}.txt")
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         description="Transcribe audio/video using faster-whisper."
@@ -33,6 +46,27 @@ def build_parser():
     parser.add_argument("--language", default=None, help="Language code, e.g. en")
     parser.add_argument("--start", type=float, default=None, help="Trim start in seconds")
     parser.add_argument("--end", type=float, default=None, help="Trim end in seconds")
+    parser.add_argument(
+        "--output",
+        default=None,
+        help="Output transcript path (default: text_files/<input_basename>.txt)",
+    )
+    parser.add_argument(
+        "--device",
+        default="cuda",
+        choices=["cuda", "cpu", "auto"],
+        help="Inference device",
+    )
+    parser.add_argument(
+        "--compute-type",
+        default="float16",
+        help="CTranslate2 compute type (e.g. float16, int8)",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Show ffmpeg output while trimming",
+    )
     return parser
 
 
@@ -41,7 +75,7 @@ def main():
     args = parser.parse_args()
 
     audio_file = args.audiofile
-    output_file = audio_file + ".txt"
+    output_file = resolve_output_path(audio_file, args.output)
 
     duration = get_duration_seconds(audio_file)
     if duration is not None:
@@ -51,6 +85,7 @@ def main():
         audio_file,
         start=args.start,
         end=args.end,
+        verbose=args.verbose,
     )
 
     effective_duration = duration
@@ -64,8 +99,8 @@ def main():
 
     model = WhisperModel(
         args.model,
-        device="cuda",
-        compute_type="float16",
+        device=args.device,
+        compute_type=args.compute_type,
     )
     segments, _ = model.transcribe(processed_audio_path, language=args.language)
 
