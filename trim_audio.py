@@ -3,7 +3,7 @@ import tempfile
 import os
 
 
-def trim_audio(input_path, start=None, end=None):
+def trim_audio(input_path, start=None, end=None, verbose=False):
     if start is None and end is None:
         return input_path, False
 
@@ -35,12 +35,17 @@ def trim_audio(input_path, start=None, end=None):
 
     cmd += ["-c", "copy", output_path]
 
-    subprocess.run(
-        cmd,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=True
-    )
+    try:
+        subprocess.run(
+            cmd,
+            stdout=None if verbose else subprocess.DEVNULL,
+            stderr=None if verbose else subprocess.DEVNULL,
+            check=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError("ffmpeg failed while trimming audio") from exc
+    except FileNotFoundError as exc:
+        raise RuntimeError("ffmpeg is not installed or not in PATH") from exc
 
     print(f"[trim] Output file: {output_path}")
     return output_path, True
