@@ -1,8 +1,10 @@
-from faster_whisper import WhisperModel
 import argparse
 import time
+
 import av
-from trim_audio import trim_audio, cleanup_temp
+from faster_whisper import WhisperModel
+
+from trim_audio import cleanup_temp, trim_audio
 
 def format_ts(seconds):
     hrs = int(seconds // 3600)
@@ -11,60 +13,80 @@ def format_ts(seconds):
     ms = int((seconds - int(seconds)) * 1000)
     return f"{hrs:02}:{mins:02}:{secs:02}.{ms:03}"
 
-parser = argparse.ArgumentParser()
-parser.add_argument("audiofile")
-parser.add_argument("--model", default="medium")
-parser.add_argument("--language", default=None)
-parser.add_argument("--start", type=float, default=None)
-parser.add_argument("--end", type=float, default=None)
 
-args = parser.parse_args()
+def get_duration_seconds(audio_path):
+    container = av.open(audio_path)
+    try:
+        if container.duration is None:
+            return None
+        return float(container.duration / 1_000_000)
+    finally:
+        container.close()
 
-audio_file = args.audiofile
-model_name = args.model
-language = args.language
-start_time = args.start
-end_time = args.end
 
-container = av.open(audio_file)
-duration = float(container.duration / 1_000_000)
-container.close()
+def build_parser():
+    parser = argparse.ArgumentParser(
+        description="Transcribe audio/video using faster-whisper."
+    )
+    parser.add_argument("audiofile", help="Path to audio or video input file")
+    parser.add_argument("--model", default="medium", help="Whisper model name")
+    parser.add_argument("--language", default=None, help="Language code, e.g. en")
+    parser.add_argument("--start", type=float, default=None, help="Trim start in seconds")
+    parser.add_argument("--end", type=float, default=None, help="Trim end in seconds")
+    return parser
 
-print(f"\nAudio length: {duration:.2f} sec")
 
-processed_audio_path, was_trimmed = trim_audio(
-    audio_file,
-    start=start_time,
-    end=end_time
-)
+def main():
+    parser = build_parser()
+    args = parser.parse_args()
 
-if was_trimmed:
-    cropped_container = av.open(processed_audio_path)
-    cropped_duration = float(cropped_container.duration / 1_000_000)
-    cropped_container.close()
-    print(f"Cropped length: {cropped_duration:.2f} sec")
-    effective_duration = cropped_duration
-else:
+    audio_file = args.audiofile
+    output_file = audio_file + ".txt"
+
+    duration = get_duration_seconds(audio_file)
+    if duration is not None:
+        print(f"\nAudio length: {duration:.2f} sec")
+
+    processed_audio_path, was_trimmed = trim_audio(
+        audio_file,
+        start=args.start,
+        end=args.end,
+    )
+
     effective_duration = duration
+    if was_trimmed:
+        cropped_duration = get_duration_seconds(processed_audio_path)
+        if cropped_duration is not None:
+            print(f"Cropped length: {cropped_duration:.2f} sec")
+        effective_duration = cropped_duration
 
-total_start = time.time()
+    total_start = time.time()
 
-model = WhisperModel(model_name, device="cuda", compute_type="float16")
+    model = WhisperModel(
+        args.model,
+        device="cuda",
+        compute_type="float16",
+    )
+    segments, _ = model.transcribe(processed_audio_path, language=args.language)
 
-segments, info = model.transcribe(processed_audio_path, language=language)
+    with open(output_file, "w", encoding="utf-8") as transcript:
+        for segment in segments:
+            transcript.write(
+                f"[{format_ts(segment.start)} -> {format_ts(segment.end)}] {segment.text}\n"
+            )
 
-output_file = audio_file + ".txt"
+            if effective_duration and effective_duration > 0:
+                percent = min((segment.end / effective_duration) * 100, 100)
+                print(f"\rProgress: {percent:5.1f}%", end="", flush=True)
 
-with open(output_file, "w", encoding="utf-8") as f:
-    for segment in segments:
-        f.write(f"[{format_ts(segment.start)} -> {format_ts(segment.end)}] {segment.text}\n")
+    total_end = time.time()
 
-        percent = (segment.end / effective_duration) * 100
-        print(f"\rProgress: {percent:5.1f}%", end="", flush=True)
+    print("\nDone.")
+    print(f"Output: {output_file}")
+    print("Total time:", round(total_end - total_start, 2), "sec")
 
-total_end = time.time()
+    cleanup_temp(processed_audio_path, was_trimmed)
 
-print("\nDone.")
-print("Total time:", round(total_end - total_start, 2), "sec")
 
-cleanup_temp(processed_audio_path, was_trimmed)
+if __name__ == "__main__":
+    main()
