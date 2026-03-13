@@ -5,7 +5,7 @@ import time
 import av
 from faster_whisper import WhisperModel
 
-from trim_audio import cleanup_temp, trim_audio
+from src.trim_audio import cleanup_temp, trim_audio
 
 
 def format_ts(seconds):
@@ -176,7 +176,3 @@ def main():
     print("Total time:", round(total_end - total_start, 2), "sec")
 
     cleanup_temp(processed_audio_path, was_trimmed)
-
-
-if __name__ == "__main__":
-    main()

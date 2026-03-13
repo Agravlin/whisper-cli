@@ -1,6 +1,6 @@
+import os
 import subprocess
 import tempfile
-import os
 
 
 def trim_audio(input_path, start=None, end=None, verbose=False):

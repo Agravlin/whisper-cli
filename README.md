@@ -47,13 +47,13 @@ For CUDA installation instructions see the official NVIDIA guides:
 If CUDA is not available, run the CLI on CPU instead:
 
 ```bash
-python transcribe.py audio.mp4 --device cpu
+python main.py audio.mp4 --device cpu
 ```
 
 ### 4. Run the CLI
 
 ```bash
-python transcribe.py <audiofile>
+python main.py <audiofile>
 ```
 
 ---
@@ -61,13 +61,13 @@ python transcribe.py <audiofile>
 # Examples
 
 ```bash
-python transcribe.py audio.mp4                        # basic transcription
-python transcribe.py audio.mp4 --model small          # smaller model
-python transcribe.py audio.mp4 --language en          # English transcription
-python transcribe.py audio.mp4 --start 10 --end 45    # transcribe between 10 and 45 seconds
-python transcribe.py audio.mp4 --device cpu           # run on CPU
-python transcribe.py audio.mp4 --output custom.txt    # custom output file
-python transcribe.py audio.mp4 --verbose              # show FFmpeg logs
+python main.py audio.mp4                        # basic transcription
+python main.py audio.mp4 --model small          # smaller model
+python main.py audio.mp4 --language en          # English transcription
+python main.py audio.mp4 --start 10 --end 45    # transcribe between 10 and 45 seconds
+python main.py audio.mp4 --device cpu           # run on CPU
+python main.py audio.mp4 --output custom.txt    # custom output file
+python main.py audio.mp4 --verbose              # show FFmpeg logs
 ```
 
 ---
@@ -89,7 +89,7 @@ You can override this with:
 Example:
 
 ```bash
-python transcribe.py audio_files/audio.mp4 --output text_files/myfile.txt
+python main.py audio_files/audio.mp4 --output text_files/myfile.txt
 ```
 
 ---

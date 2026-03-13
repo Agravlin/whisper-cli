@@ -12,6 +12,7 @@ COPY requirements.txt /tmp/requirements.txt
 RUN python -m pip install --upgrade pip && \
     python -m pip install --no-cache-dir -r /tmp/requirements.txt
 
-COPY transcribe.py trim_audio.py /app/
+COPY main.py /app/
+COPY src /app/src
 
-ENTRYPOINT ["python", "/app/transcribe.py"]
+ENTRYPOINT ["python", "/app/main.py"]
