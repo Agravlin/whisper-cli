@@ -25,10 +25,10 @@ Ensure `ffmpeg` is installed and available in your `PATH`.
 
 ### 3. (Optional) Install CUDA for GPU acceleration
 
-By default the CLI uses `cuda` as the inference device.
+By default the CLI uses `auto` as the inference device.
 
-If CUDA is available, the CLI will automatically run on GPU.
-Otherwise it falls back to CPU.
+If a CUDA-capable device is detected by the runtime, the CLI automatically
+runs on GPU. Otherwise it falls back to CPU.
 
 Running on GPU is significantly faster than CPU and is recommended for
 large models or long audio files.
@@ -154,6 +154,6 @@ docker run --rm \
 | `--start` | Trim start time in seconds | – |
 | `--end` | Trim end time in seconds | – |
 | `--output` | Output transcript file path | `text_files/<input>.txt` |
-| `--device` | Inference device (`cuda`, `cpu`, `auto`) | `cuda` |
+| `--device` | Inference device (`cuda`, `cpu`, `auto`) | `auto` |
 | `--compute-type` | CTranslate2 compute type (e.g. `float16`, `int8`) affecting speed and memory usage | `float16` |
 | `--verbose` | Show FFmpeg logs during trimming | off |

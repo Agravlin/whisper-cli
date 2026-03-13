@@ -53,7 +53,7 @@ def build_parser():
     )
     parser.add_argument(
         "--device",
-        default="cuda",
+        default="auto",
         choices=["cuda", "cpu", "auto"],
         help="Inference device",
     )
@@ -119,10 +119,21 @@ def main():
 
     total_start = time.time()
 
+    resolved_device = args.device
+    if resolved_device == "auto":
+        try:
+            import ctranslate2
+
+            resolved_device = (
+                "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
+            )
+        except Exception:
+            resolved_device = "cpu"
+
     try:
         model = WhisperModel(
             args.model,
-            device=args.device,
+            device=resolved_device,
             compute_type=args.compute_type,
         )
         segments, _ = model.transcribe(processed_audio_path, language=args.language)
