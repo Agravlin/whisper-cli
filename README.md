@@ -98,6 +98,8 @@ python main.py audio_files/audio.mp4 --output text_files/myfile.txt
 
 You can also run the tool using Docker without installing Python or ffmpeg locally.
 
+For repeated runs, I recommend using the same container so that the downloaded
+models remain cached and do not need to be downloaded again from Hugging Face.
 
 ## GPU version
 
@@ -113,11 +115,28 @@ docker pull agravlin/faster-whisper-cli:gpu
 ### Run
 
 ```bash
-docker run --rm --gpus all \
+docker run --name whisper-cli-gpu --gpus all \
   -v $(pwd):/work \
   -w /work \
   agravlin/faster-whisper-cli:gpu \
-  audio_files/audio.mp4
+  python3 /app/main.py audio_files/audio.mp4
+```
+
+After that, you can reuse the same container:
+
+```bash
+docker start whisper-cli-gpu
+docker exec -it whisper-cli-gpu python3 /app/main.py audio_files/audio.mp4
+```
+
+You can also start an interactive shell and run commands manually:
+
+```bash
+docker run --rm -it --gpus all \
+  -v $(pwd):/work \
+  -w /work \
+  agravlin/faster-whisper-cli:gpu \
+  bash
 ```
 
 ---
@@ -133,11 +152,11 @@ docker pull agravlin/faster-whisper-cli:cpu
 ### Run
 
 ```bash
-docker run --rm \
+docker run --name whisper-cli-cpu \
   -v $(pwd):/work \
   -w /work \
   agravlin/faster-whisper-cli:cpu \
-  audio_files/audio.mp4 --device cpu
+  python3 /app/main.py audio_files/audio.mp4 --device cpu
 ```
 
 ---
