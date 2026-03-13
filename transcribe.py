@@ -7,6 +7,7 @@ from faster_whisper import WhisperModel
 
 from trim_audio import cleanup_temp, trim_audio
 
+
 def format_ts(seconds):
     hrs = int(seconds // 3600)
     mins = int((seconds % 3600) // 60)
@@ -59,8 +60,8 @@ def build_parser():
     )
     parser.add_argument(
         "--compute-type",
-        default="float16",
-        help="CTranslate2 compute type (e.g. float16, int8)",
+        default=None,
+        help="CTranslate2 compute type (default: float16 on CUDA, int8 on CPU)",
     )
     parser.add_argument(
         "--verbose",
@@ -68,6 +69,25 @@ def build_parser():
         help="Show ffmpeg output while trimming",
     )
     return parser
+
+
+def resolve_runtime_options(device, compute_type):
+    resolved_device = device
+    if resolved_device == "auto":
+        try:
+            import ctranslate2
+
+            resolved_device = (
+                "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
+            )
+        except Exception:
+            resolved_device = "cpu"
+
+    resolved_compute_type = compute_type
+    if resolved_compute_type is None:
+        resolved_compute_type = "float16" if resolved_device == "cuda" else "int8"
+
+    return resolved_device, resolved_compute_type
 
 
 def validate_args(args, parser):
@@ -119,22 +139,16 @@ def main():
 
     total_start = time.time()
 
-    resolved_device = args.device
-    if resolved_device == "auto":
-        try:
-            import ctranslate2
-
-            resolved_device = (
-                "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
-            )
-        except Exception:
-            resolved_device = "cpu"
+    resolved_device, resolved_compute_type = resolve_runtime_options(
+        args.device,
+        args.compute_type,
+    )
 
     try:
         model = WhisperModel(
             args.model,
             device=resolved_device,
-            compute_type=args.compute_type,
+            compute_type=resolved_compute_type,
         )
         segments, _ = model.transcribe(processed_audio_path, language=args.language)
     except Exception as exc:

@@ -98,8 +98,6 @@ python transcribe.py audio_files/audio.mp4 --output text_files/myfile.txt
 
 You can also run the tool using Docker without installing Python or ffmpeg locally.
 
-The container mounts the current project directory so input and output files remain on the host.
-
 
 ## GPU version
 
@@ -155,5 +153,5 @@ docker run --rm \
 | `--end` | Trim end time in seconds | – |
 | `--output` | Output transcript file path | `text_files/<input>.txt` |
 | `--device` | Inference device (`cuda`, `cpu`, `auto`) | `auto` |
-| `--compute-type` | CTranslate2 compute type (e.g. `float16`, `int8`) affecting speed and memory usage | `float16` |
+| `--compute-type` | CTranslate2 compute type (e.g. `float16`, `int8`) affecting speed and memory usage | auto (`float16` on CUDA, `int8` on CPU) |
 | `--verbose` | Show FFmpeg logs during trimming | off |
