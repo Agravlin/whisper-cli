@@ -115,28 +115,35 @@ docker pull agravlin/faster-whisper-cli:gpu
 ### Run
 
 ```bash
-docker run --name whisper-cli-gpu --gpus all \
+docker run -id --name whisper-cli-gpu --gpus all \
   -v $(pwd):/work \
   -w /work \
-  agravlin/faster-whisper-cli:gpu \
-  python3 /app/main.py audio_files/audio.mp4
+  agravlin/faster-whisper-cli:gpu
 ```
 
-After that, you can reuse the same container:
+> **Note:** `-v "$(pwd):/work"` mounts your current directory into the container. On Windows (PowerShell), use ${PWD} instead. You can also copy files manually with `docker cp` if you don't prefer this.
+
+Run the command inside the container:
 
 ```bash
-docker start whisper-cli-gpu
 docker exec -it whisper-cli-gpu python3 /app/main.py audio_files/audio.mp4
 ```
 
 You can also start an interactive shell and run commands manually:
 
 ```bash
-docker run --rm -it --gpus all \
+docker run -it --gpus all \
   -v $(pwd):/work \
   -w /work \
   agravlin/faster-whisper-cli:gpu \
   bash
+```
+
+Reuse the same container in future sessions:
+
+```bash
+docker start whisper-cli-gpu
+docker exec -it whisper-cli-gpu python3 /app/main.py audio_files/audio.mp4
 ```
 
 ---
@@ -152,11 +159,35 @@ docker pull agravlin/faster-whisper-cli:cpu
 ### Run
 
 ```bash
-docker run --name whisper-cli-cpu \
+docker run -id --name whisper-cli-cpu \
+  -v $(pwd):/work \
+  -w /work \
+  agravlin/faster-whisper-cli:cpu
+```
+
+> **Note:** `-v "$(pwd):/work"` mounts your current directory into the container. On Windows (PowerShell), use ${PWD} instead. You can also copy files manually with `docker cp` if you don't prefer this.
+
+Run the command inside the container:
+
+```bash
+docker exec -it whisper-cli-cpu python3 /app/main.py audio_files/audio.mp4 --device cpu
+``` 
+
+You can also start an interactive shell and run commands manually:
+
+```bash
+docker run -it \
   -v $(pwd):/work \
   -w /work \
   agravlin/faster-whisper-cli:cpu \
-  python3 /app/main.py audio_files/audio.mp4 --device cpu
+  bash
+```
+
+Reuse the same container in future sessions:
+
+```bash
+docker start whisper-cli-cpu
+docker exec -it whisper-cli-cpu python3 /app/main.py audio_files/audio.mp4 --device cpu
 ```
 
 ---
