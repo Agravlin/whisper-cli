@@ -16,4 +16,9 @@ RUN python3 -m pip install --upgrade pip && \
 COPY main.py /app/
 COPY src /app/src
 
+RUN useradd -m appuser
+RUN chown appuser:appuser /work
+
+USER appuser
+
 CMD ["bash"]
