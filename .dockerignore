@@ -1,0 +1,30 @@
+# Git and editor metadata
+.git
+.github
+.vscode
+
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# Python tooling/cache artifacts
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.coverage
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# Local env and logs
+.env
+.env.*
+*.log
+*.tmp

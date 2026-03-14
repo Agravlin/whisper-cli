@@ -3,6 +3,13 @@ name: Docker build and push
 on:
   push:
     branches: [main]
+    paths:
+      - Dockerfile
+      - Dockerfile.cpu
+      - .dockerignore
+      - requirements.txt
+      - main.py
+      - src/**
   workflow_dispatch:
 
 jobs:
