@@ -3,9 +3,14 @@ import os
 import time
 
 import av
-from faster_whisper import WhisperModel
+from faster_whisper import WhisperModel, decode_audio
 
 from src.trim_audio import cleanup_temp, trim_audio
+
+# whisper model was trained on 16kHz audio
+# see https://github.com/openai/whisper/blob/main/whisper/audio.py#L13
+# for more information section 2.2 of the Whisper paper: https://arxiv.org/abs/2212.04356
+SAMPLE_RATE = 16000
 
 
 def format_ts(seconds):
@@ -38,6 +43,30 @@ def resolve_output_path(audio_file, output_override):
     return os.path.join("text_files", f"{base_name}.txt")
 
 
+def transcribe_chunked(model, audio_path, language, chunk_seconds):
+    # faster-whisper builds the mel spectrogram for the whole input at once,
+    # which exhausts RAM on long files, so feed it fixed-size chunks instead.
+    audio = decode_audio(audio_path, sampling_rate=SAMPLE_RATE)
+    chunk_samples = int(chunk_seconds * SAMPLE_RATE)
+    prompt = None
+
+    for offset in range(0, len(audio), chunk_samples):
+        chunk = audio[offset : offset + chunk_samples]
+        segments, info = model.transcribe(
+            chunk, language=language, initial_prompt=prompt
+        )
+        # Lock in the detected language so later chunks stay consistent.
+        language = language or info.language
+        offset_sec = offset / SAMPLE_RATE
+
+        # We give the segment in pieces as a generator
+        # So the caller gets a segment in each iteration
+        for segment in segments:
+            # Provided info: (start, end, transcription)
+            yield offset_sec + segment.start, offset_sec + segment.end, segment.text
+            prompt = segment.text
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         description="Transcribe audio/video using faster-whisper."
@@ -62,6 +91,12 @@ def build_parser():
         "--compute-type",
         default=None,
         help="CTranslate2 compute type (default: float16 on CUDA, int8 on CPU)",
+    )
+    parser.add_argument(
+        "--chunk-minutes",
+        type=float,
+        default=10,
+        help="Transcribe in chunks of this length to bound memory use",
     )
     parser.add_argument(
         "--verbose",
@@ -102,6 +137,9 @@ def validate_args(args, parser):
 
     if args.start is not None and args.end is not None and args.end <= args.start:
         parser.error("--end must be greater than --start")
+
+    if args.chunk_minutes <= 0:
+        parser.error("--chunk-minutes must be > 0")
 
 
 def main():
@@ -150,20 +188,23 @@ def main():
             device=resolved_device,
             compute_type=resolved_compute_type,
         )
-        segments, _ = model.transcribe(processed_audio_path, language=args.language)
+        segments = transcribe_chunked(
+            model,
+            processed_audio_path,
+            args.language,
+            args.chunk_minutes * 60,
+        )
     except Exception as exc:
         cleanup_temp(processed_audio_path, was_trimmed)
         parser.exit(status=1, message=f"Error during transcription: {exc}\n")
 
     try:
         with open(output_file, "w", encoding="utf-8") as transcript:
-            for segment in segments:
-                transcript.write(
-                    f"[{format_ts(segment.start)} -> {format_ts(segment.end)}] {segment.text}\n"
-                )
+            for start, end, text in segments:
+                transcript.write(f"[{format_ts(start)} -> {format_ts(end)}] {text}\n")
 
                 if effective_duration and effective_duration > 0:
-                    percent = min((segment.end / effective_duration) * 100, 100)
+                    percent = min((end / effective_duration) * 100, 100)
                     print(f"\rProgress: {percent:5.1f}%", end="", flush=True)
     except Exception as exc:
         cleanup_temp(processed_audio_path, was_trimmed)
