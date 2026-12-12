@@ -8,7 +8,16 @@ import av
 from faster_whisper import WhisperModel, decode_audio
 
 from src.cuda_libs import load_cuda_libs
+from src.models import download_weights
 from src.trim_audio import cleanup_temp, trim_audio
+from src.ui import (
+    build_progress,
+    console,
+    format_duration,
+    print_error,
+    print_field,
+    print_success,
+)
 
 # whisper model was trained on 16kHz audio
 # see https://github.com/openai/whisper/blob/main/whisper/audio.py#L13
@@ -146,18 +155,24 @@ def validate_args(args, parser):
         parser.error("--chunk-minutes must be > 0")
 
 
+def fail(message):
+    print_error(message)
+    sys.exit(1)
+
+
 def main():
     parser = build_parser()
     argv = sys.argv[1:]
+    from_menu = not argv and sys.stdin.isatty()
 
-    if not argv and sys.stdin.isatty():
+    if from_menu:
         from src.interactive import ask_args
 
         try:
             argv = ask_args()
         except KeyboardInterrupt:
-            parser.exit(status=130, message="Cancelled.\n")
-        print(f"\nSame as: python main.py {shlex.join(argv)}")
+            print_error("Cancelled.")
+            sys.exit(130)
 
     args = parser.parse_args(argv)
     validate_args(args, parser)
@@ -168,10 +183,7 @@ def main():
     try:
         duration = get_duration_seconds(audio_file)
     except Exception as exc:
-        parser.exit(status=1, message=f"Error reading media file: {exc}\n")
-
-    if duration is not None:
-        print(f"\nAudio length: {duration:.2f} sec")
+        fail(f"Error reading media file: {exc}")
 
     try:
         processed_audio_path, was_trimmed = trim_audio(
@@ -181,14 +193,12 @@ def main():
             verbose=args.verbose,
         )
     except Exception as exc:
-        parser.exit(status=1, message=f"Error trimming audio: {exc}\n")
+        fail(f"Error trimming audio: {exc}")
 
+    part_start = args.start or 0
     effective_duration = duration
     if was_trimmed:
-        cropped_duration = get_duration_seconds(processed_audio_path)
-        if cropped_duration is not None:
-            print(f"Cropped length: {cropped_duration:.2f} sec")
-        effective_duration = cropped_duration
+        effective_duration = get_duration_seconds(processed_audio_path)
 
     total_start = time.time()
 
@@ -197,41 +207,61 @@ def main():
         args.compute_type,
     )
 
+    console.print()
+    print_field("File", audio_file)
+    if duration is not None:
+        print_field("Length", format_duration(duration))
+    if was_trimmed:
+        part_end = "end" if args.end is None else format_duration(args.end)
+        print_field("Part", f"{format_duration(part_start)} to {part_end}")
+    print_field("Model", f"{args.model} on {resolved_device} ({resolved_compute_type})")
+    console.print()
+
     if resolved_device == "cuda":
         load_cuda_libs()
 
     try:
-        model = WhisperModel(
-            args.model,
-            device=resolved_device,
-            compute_type=resolved_compute_type,
-        )
+        download_weights(args.model)
+        with console.status("Loading model...", spinner_style="cyan"):
+            model = WhisperModel(
+                args.model,
+                device=resolved_device,
+                compute_type=resolved_compute_type,
+            )
         segments = transcribe_chunked(
             model,
             processed_audio_path,
             args.language,
             args.chunk_minutes * 60,
         )
-    except Exception as exc:
-        cleanup_temp(processed_audio_path, was_trimmed)
-        parser.exit(status=1, message=f"Error during transcription: {exc}\n")
 
-    try:
-        with open(output_file, "w", encoding="utf-8") as transcript:
+        with (
+            open(output_file, "w", encoding="utf-8") as transcript,
+            build_progress() as progress,
+        ):
+            # Without a known duration the bar just shows activity.
+            task = progress.add_task("Transcribing", total=effective_duration or None)
+
             for start, end, text in segments:
-                transcript.write(f"[{format_ts(start)} -> {format_ts(end)}] {text}\n")
+                # Times are relative to the trimmed part, so shift them back.
+                file_start = format_ts(part_start + start)
+                file_end = format_ts(part_start + end)
+                transcript.write(f"[{file_start} -> {file_end}] {text}\n")
+                progress.update(task, completed=end)
 
-                if effective_duration and effective_duration > 0:
-                    percent = min((end / effective_duration) * 100, 100)
-                    print(f"\rProgress: {percent:5.1f}%", end="", flush=True)
+            # The last segment can end before the audio does, e.g. on silence.
+            total = effective_duration or 1
+            progress.update(task, total=total, completed=total)
+    except KeyboardInterrupt:
+        print_error("Cancelled. The transcript may be incomplete.")
+        sys.exit(130)
     except Exception as exc:
+        fail(f"Error during transcription: {exc}")
+    finally:
         cleanup_temp(processed_audio_path, was_trimmed)
-        parser.exit(status=1, message=f"Error writing output file: {exc}\n")
 
-    total_end = time.time()
-
-    print("\nDone.")
-    print(f"Output: {output_file}")
-    print("Total time:", round(total_end - total_start, 2), "sec")
-
-    cleanup_temp(processed_audio_path, was_trimmed)
+    console.print()
+    print_success(f"Done in {format_duration(time.time() - total_start)}")
+    print_field("Transcript", output_file)
+    if from_menu:
+        print_field("Run again", f"python main.py {shlex.join(argv)}")

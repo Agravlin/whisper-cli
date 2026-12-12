@@ -7,10 +7,6 @@ def trim_audio(input_path, start=None, end=None, verbose=False):
     if start is None and end is None:
         return input_path, False
 
-    s = 0 if start is None else start
-    e = "EOF" if end is None else end
-    print(f"[trim] Cropping audio: {s}s -> {e}s")
-
     if start is not None and end is not None and end <= start:
         raise ValueError("end must be greater than start")
 
@@ -47,7 +43,6 @@ def trim_audio(input_path, start=None, end=None, verbose=False):
     except FileNotFoundError as exc:
         raise RuntimeError("ffmpeg is not installed or not in PATH") from exc
 
-    print(f"[trim] Output file: {output_path}")
     return output_path, True
 
 
