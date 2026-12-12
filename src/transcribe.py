@@ -5,6 +5,7 @@ import time
 import av
 from faster_whisper import WhisperModel, decode_audio
 
+from src.cuda_libs import load_cuda_libs
 from src.trim_audio import cleanup_temp, trim_audio
 
 # whisper model was trained on 16kHz audio
@@ -181,6 +182,9 @@ def main():
         args.device,
         args.compute_type,
     )
+
+    if resolved_device == "cuda":
+        load_cuda_libs()
 
     try:
         model = WhisperModel(

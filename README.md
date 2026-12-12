@@ -52,25 +52,7 @@ With your virtual environment activated, run:
 pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"
 ```
 
-pip puts the libraries inside your virtual environment, and your system
-doesn't look there by default. So each time you open a new terminal and
-activate the environment, also run the line for your system to point it
-to them.
-
-On Linux or WSL:
-
-```bash
-export LD_LIBRARY_PATH="$(dirname "$(find "$VIRTUAL_ENV" -name 'libcublas.so.12' | head -1)")":"$(dirname "$(find "$VIRTUAL_ENV" -name 'libcudnn.so.9' | head -1)")":$LD_LIBRARY_PATH
-```
-
-On Windows (PowerShell):
-
-```powershell
-$env:PATH = (python -c "import os, nvidia.cublas, nvidia.cudnn; print(os.path.join(nvidia.cublas.__path__[0], 'bin') + ';' + os.path.join(nvidia.cudnn.__path__[0], 'bin'))") + ";" + $env:PATH
-```
-
-> Tip for Linux/WSL: You can add the export line at the end of `.venv/bin/activate` 
-so that it runs automatically when you activate the virtual environment.
+That's it: the CLI finds these libraries on its own when it runs on your GPU.
 
 **Option B: install them system-wide**
 
@@ -87,9 +69,6 @@ sudo apt install libcublas-12-8 libcudnn9-cuda-12
 On Windows, install the CUDA Toolkit 12 and cuDNN 9 with NVIDIA's
 installers from the guides below, and make sure their `bin` folders are in
 your `PATH`.
-
-Your system finds libraries installed this way on its own, so you don't
-need the `export` or `$env:PATH` line.
 
 Official NVIDIA guides:
 
