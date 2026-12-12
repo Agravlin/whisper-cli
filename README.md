@@ -85,15 +85,29 @@ python main.py audio.mp4 --device cpu
 
 ### 4. Run the CLI
 
+Run it without arguments to pick a file and settings from a menu:
+
+```bash
+python main.py
+```
+
+The menu lists the audio files in `audio_files/` and in your current folder.
+Use the arrow keys to move, or type to filter the list.
+
+If you already know what you want, pass the file and options directly:
+
 ```bash
 python main.py <audiofile>
 ```
+
+When you transcribe a file from the CLI, you get the corresponding command line printed at the end, so you can run it directly next time without going through the menu if you prefer.
 
 ---
 
 # Examples
 
 ```bash
+python main.py                                  # choose from a menu
 python main.py audio.mp4                        # basic transcription
 python main.py audio.mp4 --model small          # smaller model
 python main.py audio.mp4 --language en          # English transcription
@@ -237,4 +251,5 @@ docker exec -it whisper-cli-cpu python3 /app/main.py audio_files/audio.mp4 --dev
 | `--output` | Output transcript file path | `text_files/<input>.txt` |
 | `--device` | Inference device (`cuda`, `cpu`, `auto`) | `auto` |
 | `--compute-type` | CTranslate2 compute type (e.g. `float16`, `int8`) affecting speed and memory usage | auto (`float16` on CUDA, `int8` on CPU) |
+| `--chunk-minutes` | Transcribe in chunks of this many minutes; lower it if you run out of memory | `10` |
 | `--verbose` | Show FFmpeg logs during trimming | off |

@@ -1,5 +1,7 @@
 import argparse
 import os
+import shlex
+import sys
 import time
 
 import av
@@ -70,7 +72,8 @@ def transcribe_chunked(model, audio_path, language, chunk_seconds):
 
 def build_parser():
     parser = argparse.ArgumentParser(
-        description="Transcribe audio/video using faster-whisper."
+        description="Transcribe audio/video using faster-whisper. "
+        "Run without arguments to choose a file and settings from a menu."
     )
     parser.add_argument("audiofile", help="Path to audio or video input file")
     parser.add_argument("--model", default="medium", help="Whisper model name")
@@ -145,7 +148,18 @@ def validate_args(args, parser):
 
 def main():
     parser = build_parser()
-    args = parser.parse_args()
+    argv = sys.argv[1:]
+
+    if not argv and sys.stdin.isatty():
+        from src.interactive import ask_args
+
+        try:
+            argv = ask_args()
+        except KeyboardInterrupt:
+            parser.exit(status=130, message="Cancelled.\n")
+        print(f"\nSame as: python main.py {shlex.join(argv)}")
+
+    args = parser.parse_args(argv)
     validate_args(args, parser)
 
     audio_file = args.audiofile
