@@ -2,6 +2,9 @@
 
 A lightweight CLI for audio/video transcription using [faster-whisper](https://github.com/SYSTRAN/faster-whisper).
 
+![Menu listing three audio files with their length, one marked as done](docs/menu.png)
+
+![Terminal output of a finished transcription: file, model, progress bar and transcript path](docs/output.png)
 
 ## Getting Started
 
